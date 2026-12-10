@@ -56,6 +56,55 @@
           }
         }
       ]
+    },
+    {
+      "id": "mosaic",
+      "name": "Mosaic",
+      "description": "Up to four live terminals side by side, from any Run: node sessions and Managers.",
+      "readme": "https://raw.githubusercontent.com/Loulen/pdo-extensions/mosaic-v0.1.0/extensions/mosaic/README.md",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "contract": "1.0",
+          "hooks": [],
+          "adds": {
+            "screens": [
+              "Mosaic"
+            ],
+            "web_addresses": [
+              "/ext/mosaic/"
+            ]
+          },
+          "published_at": "2026-12-10T15:58:49Z",
+          "ui": {
+            "url": "https://github.com/Loulen/pdo-extensions/releases/download/mosaic-v0.1.0/mosaic-ui.js",
+            "sha256": "e4bf8cc858f06ca15e82d83ae175707c6e1ff1b7bcaac8603dd5f6341f551492",
+            "size": 20546
+          },
+          "executables": {
+            "x86_64-unknown-linux-gnu": {
+              "url": "https://github.com/Loulen/pdo-extensions/releases/download/mosaic-v0.1.0/mosaic-x86_64-unknown-linux-gnu",
+              "sha256": "dd31e90cf123175a030af6724bcaa8da98937677d0dc286e3db76e9402370025",
+              "size": 4674880
+            },
+            "aarch64-unknown-linux-gnu": {
+              "url": "https://github.com/Loulen/pdo-extensions/releases/download/mosaic-v0.1.0/mosaic-aarch64-unknown-linux-gnu",
+              "sha256": "d111ffc63719163a073a07ec4a0659f277fddf253630e209d8ec817375bd02a4",
+              "size": 4637080
+            },
+            "x86_64-apple-darwin": {
+              "url": "https://github.com/Loulen/pdo-extensions/releases/download/mosaic-v0.1.0/mosaic-x86_64-apple-darwin",
+              "sha256": "c066366c4795948cda71f9192d8288024f188a5b7bc13adb839b541835f618a1",
+              "size": 4138720
+            },
+            "aarch64-apple-darwin": {
+              "url": "https://github.com/Loulen/pdo-extensions/releases/download/mosaic-v0.1.0/mosaic-aarch64-apple-darwin",
+              "sha256": "613c673b76547941f75375586a37664e2d5ee5db3645fb4938aa3d049362938d",
+              "size": 4180752
+            }
+          }
+        }
+      ]
     }
   ]
 }
