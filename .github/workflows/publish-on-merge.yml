@@ -1,0 +1,93 @@
+# Publishes what a merge on main changed, once ci is green on it:
+#   1. plan:    `node scripts/pack.mjs plan --write` against the repository's tags.
+#               An extension whose folder changed since its newest tag gets the next
+#               patch; a new extension, or a version raised by hand (minor, major),
+#               is published at the version of its Cargo.toml. The raised versions
+#               are committed on main, and each publication gets its tag
+#               `<id>-v<version>`, pushed with that commit in one atomic push;
+#   2. release: release.yml for each tag, called from here, since a tag pushed with
+#               the workflow's token starts no workflow.
+# Run it by hand to publish what main holds and no tag covers yet.
+name: publish-on-merge
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+# Two merges close together: the second plans once the first has tagged.
+concurrency:
+  group: publish-on-merge
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    outputs:
+      tags: ${{ steps.plan.outputs.tags }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: plan
+        name: Raise the versions, tag, push
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+          # The commit ci passed on; empty when run by hand.
+          GREEN: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch --quiet --force --tags origin "$BRANCH"
+            # A commit of a person after the green one has its own ci run, which
+            # publishes it. The bot's commits (index, raised versions) start none.
+            if [ -n "$GREEN" ] && git log --format=%an "$GREEN..origin/$BRANCH" | grep -qv '^github-actions\[bot\]$'; then
+              echo "main moved past $GREEN: the ci run of the newer commit publishes."
+              echo "tags=[]" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git reset --quiet --hard "origin/$BRANCH"
+            plan="$RUNNER_TEMP/plan"
+            rm -f "$plan"
+            GITHUB_OUTPUT="$plan" node scripts/pack.mjs plan --write
+            tags=$(sed -n 's/^tags=//p' "$plan")
+            if [ "$tags" = "[]" ]; then
+              echo "tags=[]" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$(sed -n 's/^raised=//p' "$plan")" = true ]; then
+              git commit --quiet -am "$(sed -n 's/^message=//p' "$plan")"
+            fi
+            names=$(jq -r '.[]' <<<"$tags")
+            for name in $names; do git tag "$name"; done
+            if git push --atomic --quiet origin "HEAD:$BRANCH" $names; then
+              echo "tags=$tags" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            for name in $names; do git tag -d "$name" >/dev/null; done
+          done
+          echo "Could not push the versions and tags after 3 attempts" >&2
+          exit 1
+  release:
+    needs: plan
+    if: needs.plan.outputs.tags != '' && needs.plan.outputs.tags != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ${{ fromJSON(needs.plan.outputs.tags) }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ matrix.tag }}

@@ -11,7 +11,7 @@ help:
 	@echo "make lint    The screens' typecheck, rustfmt and clippy"
 	@echo ""
 	@echo "Install a build on a running PDO: pdo ext install --file dist/<id>"
-	@echo "Publish an extension: raise its version, commit, push a tag <id>-v<version> (README.md)"
+	@echo "Publish an extension: merge on main (the patch is raised for you), or push a tag <id>-v<version> (README.md)"
 
 ui:
 	node scripts/pack.mjs ui
