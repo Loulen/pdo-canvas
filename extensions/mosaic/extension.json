@@ -1,0 +1,14 @@
+{
+  "id": "mosaic",
+  "name": "Mosaic",
+  "description": "Up to four live terminals side by side, from any Run: node sessions and Managers.",
+  "bin": "mosaic-extension",
+  "ui": "ui.js",
+  "readme": "README.md",
+  "contract": "1.0",
+  "hooks": [],
+  "adds": {
+    "screens": ["Mosaic"],
+    "web_addresses": ["/ext/mosaic/"]
+  }
+}

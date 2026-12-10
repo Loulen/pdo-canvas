@@ -12,6 +12,7 @@ index PDO reads to list the extensions, their versions and the files to download
 | Extension | What it does | Published |
 | --- | --- | --- |
 | [Canvas](extensions/canvas/README.md) | Infinite Excalidraw canvases, listed by Project, with live collaboration and agent or terminal nodes. | yes |
+| [Mosaic](extensions/mosaic/README.md) | Up to four live terminals side by side, from any Run: node sessions and Managers. | yes |
 | [Example](extensions/example/README.md) | A minimal extension to start from: one hook, one route, one screen. | never: a starting point |
 
 Each extension lives in its own folder, `extensions/<id>/`, with its own README and **its own

@@ -1,0 +1,3 @@
+# The review folder of the README media (media/README.md) and a local PDO binary.
+/.readme-media
+/media/pdo

@@ -1,0 +1,5 @@
+# Which variant of each scene `readme-media-publish` copies into ../docs/assets/readme/.
+# One line per scene of the README: `<scene> <variant>`.
+mosaic       a
+from-a-node  a
+panes        a

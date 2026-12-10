@@ -1,0 +1,8 @@
+# The stand-in harness of the README media: `demo-agent` (fixture/demo-agent),
+# so the filmed terminals are live without any real agent, account or token.
+harnesses:
+  demo-agent:
+    binary: demo-agent
+    launch: ["exec", "demo-agent", "{prompt}"]
+    resume: ["exec", "demo-agent", "{resume}"]
+    resume_by_id: "--resume"

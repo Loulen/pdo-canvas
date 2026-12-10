@@ -1,0 +1,27 @@
+[package]
+name = "pdo-mosaic-extension"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A PDO extension: up to four live terminals side by side, from any Run"
+publish = false
+
+# A library (the `Extension`) plus a one-line executable: an installed extension
+# runs the executable, and a Distribution that builds its own PDO can still
+# compile the library in.
+[lib]
+name = "mosaic_extension"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mosaic-extension"
+path = "src/main.rs"
+
+[dependencies]
+# The kit, pinned once for the whole repository (`[workspace.dependencies]`).
+pdo-extension-kit.workspace = true
+
+[dev-dependencies]
+# The tests read `extension.json`.
+serde_json.workspace = true

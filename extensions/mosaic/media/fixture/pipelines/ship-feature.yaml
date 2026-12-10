@@ -1,0 +1,53 @@
+name: ship-feature
+version: "1.0"
+prompt_required: false
+nodes:
+  - id: start
+    name: Start
+    type: start
+    outputs:
+      - { name: user_prompt }
+    view: { x: 300, y: -60 }
+  - id: implementer
+    name: Implementer
+    type: agent
+    pin_harness: demo-agent
+    isolated_worktree: false
+    outputs:
+      - { name: out }
+    view: { x: 40, y: 80 }
+  - id: tests
+    name: Tests
+    type: agent
+    pin_harness: demo-agent
+    isolated_worktree: false
+    outputs:
+      - { name: out }
+    view: { x: 300, y: 80 }
+  - id: reviewer
+    name: Reviewer
+    type: agent
+    pin_harness: demo-agent
+    isolated_worktree: false
+    outputs:
+      - { name: out }
+    view: { x: 560, y: 80 }
+  - id: end
+    name: End
+    type: end
+    inputs:
+      - { name: result }
+    view: { x: 300, y: 220 }
+edges:
+  - source: { node: start, port: user_prompt }
+    target: { node: implementer, port: task }
+  - source: { node: start, port: user_prompt }
+    target: { node: tests, port: task }
+  - source: { node: start, port: user_prompt }
+    target: { node: reviewer, port: task }
+  - source: { node: implementer, port: out }
+    target: { node: end, port: result }
+  - source: { node: tests, port: out }
+    target: { node: end, port: result }
+  - source: { node: reviewer, port: out }
+    target: { node: end, port: result }

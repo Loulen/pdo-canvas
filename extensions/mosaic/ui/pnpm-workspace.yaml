@@ -1,0 +1,6 @@
+# esbuild installs its binary for the platform in a build script.
+# `allowBuilds` for pnpm 11 and later, `onlyBuiltDependencies` for pnpm 10.
+allowBuilds:
+  esbuild: true
+onlyBuiltDependencies:
+  - esbuild

@@ -1,0 +1,86 @@
+#!/bin/bash
+# The stand-in harness of the README media. It is no agent: it prints, a few
+# lines at a time and for ever, the kind of output a node's terminal shows, so
+# that the filmed terminals are live. What it prints depends on the node it
+# runs in (`PDO_NODE_ID`); it reads nothing and writes nothing.
+#
+# Each pass starts on a cleared screen and stays under twenty lines: nothing
+# scrolls, so a filmed pane changes by a line at a time (a light GIF).
+
+dim=$'\e[2m'; green=$'\e[32m'; red=$'\e[31m'; yellow=$'\e[33m'; cyan=$'\e[36m'; bold=$'\e[1m'; off=$'\e[0m'
+
+say() { printf '%s\n' "$1"; sleep "${2:-0.7}"; }
+clear_screen() { printf '\e[H\e[2J'; }
+# A different rhythm per session, so two panes of one kind never move together.
+seed=$(( $(printf '%s' "${PDO_RUN_ID:-x}${PDO_NODE_ID:-y}" | cksum | cut -d' ' -f1) % 7 ))
+pick() { local -n list=$1; printf '%s' "${list[$(( ($2 + seed) % ${#list[@]} ))]}"; }
+
+implementer() {
+  local files=(src/cart/total.ts src/cart/discount.ts src/checkout/summary.ts src/checkout/address.ts src/catalog/search.ts src/account/profile.ts)
+  local removed=("return lines.reduce((sum, line) => sum + line.price, 0);" "if (code) return price;" "return \`\${lines.length} items\`;" "const street = input.street;" "return items.filter((item) => item.name == query);" "user.name = name;")
+  local added=("return lines.reduce((sum, line) => sum + line.price * line.quantity, 0);" "if (!code) return price;" "return \`\${lines.length} item(s), \${total(lines).toFixed(2)}\`;" "const street = input.street.trim();" "return items.filter((item) => item.name.includes(query));" "user.name = name.trim();")
+  local n=0 i=0
+  while true; do
+    n=0
+    clear_screen
+    say "${bold}implementing${off} ${dim}the change, file by file${off}" 0.9
+    say "" 0.2
+    for step in 0 1 2; do
+      n=$((n + 1)); i=$((i + 1))
+      say "${bold}edit${off} ${cyan}$(pick files $i)${off}" 0.9
+      say "${dim}@@ -$((12 + i)),6 +$((12 + i)),6 @@${off}" 0.5
+      say "${red}-  $(pick removed $i)${off}" 0.7
+      say "${green}+  $(pick added $i)${off}" 0.9
+      say "${dim}saved, ${n} file(s) changed so far${off}" 1.4
+      say "" 0.3
+    done
+    sleep 2.5
+  done
+}
+
+tests() {
+  local suites=(cart checkout catalog account)
+  local cases=("adds an item" "removes an item" "applies a discount" "rounds to two decimals" "keeps the order of lines" "refuses a negative quantity" "handles an empty list")
+  local round=0 i=0
+  while true; do
+    round=$((round + 1))
+    clear_screen
+    say "${bold}test run #${round}${off} ${dim}(watching for changes)${off}" 0.9
+    say "" 0.2
+    local passed=0
+    for step in 0 1 2 3 4 5 6 7 8 9 10 11 12; do
+      i=$((i + 1)); passed=$((passed + 1))
+      say "  ${green}ok${off}  $(pick suites $((i / 4))) > $(pick cases $i) ${dim}($(( (i * 7 + seed * 5) % 40 + 3 )) ms)${off}" 0.6
+    done
+    say "" 0.3
+    say "${green}${passed} passed${off}, 0 failed" 3
+  done
+}
+
+reviewer() {
+  local files=(src/cart/total.ts src/cart/discount.ts src/checkout/summary.ts src/checkout/address.ts src/catalog/search.ts src/account/profile.ts)
+  local i=0 pass=0
+  while true; do
+    pass=$((pass + 1))
+    clear_screen
+    say "${bold}review pass #${pass}${off}" 0.9
+    say "" 0.2
+    for step in 0 1 2 3 4 5; do
+      i=$((i + 1))
+      say "  checking ${cyan}$(pick files $i)${off}" 1.0
+      if [ $(( (i + seed) % 3 )) -eq 0 ]; then
+        say "    ${yellow}note${off}  a name could say more here" 0.8
+      else
+        say "    ${green}ok${off}    nothing to report" 0.8
+      fi
+    done
+    say "" 0.3
+    say "${dim}lint: 0 errors, 0 warnings${off}" 3
+  done
+}
+
+case "${PDO_NODE_ID:-}" in
+  implementer) implementer ;;
+  reviewer) reviewer ;;
+  *) tests ;;
+esac
