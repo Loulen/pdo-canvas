@@ -8,10 +8,11 @@
 //   node scripts/pack.mjs entry --only <id> --tag <tag> --repo <owner/name>
 //                                                          release/<id>-ui.js and release/<id>.version.json
 //   node scripts/pack.mjs index --repo <owner/name>        pdo-index.json, regenerated from the published Releases
+//   node scripts/pack.mjs plan [--write]                   what a merge on main publishes; --write raises the versions
 //
 // An extension is a folder `extensions/<id>/` with an `extension.json` (see README.md).
 import { execFileSync } from "node:child_process";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -20,9 +21,12 @@ import {
   checkTag,
   entryAsset,
   parseTag,
+  planReleases,
   readExtensions,
   serializeIndex,
   versionEntry,
+  withCrateVersion,
+  withLockVersion,
 } from "./publish.mjs";
 
 const RELEASE = "release";
@@ -137,6 +141,42 @@ const commands = {
     const summary = index.extensions.map((e) => `${e.id} ${e.versions.map((v) => v.version).join(", ")}`);
     console.log(`index: ${INDEX} (${summary.join("; ") || "no extension"})`);
   },
+};
+
+// What a merge on main publishes, against the tags of the clone (fetch them first).
+// With --write, the raised versions go into each Cargo.toml and Cargo.lock. In a
+// workflow, $GITHUB_OUTPUT gets `tags` (a JSON list), `raised` and `message`.
+commands.plan = () => {
+  const tags = execFileSync("git", ["tag", "--list"], { encoding: "utf8" }).split("\n").filter(Boolean);
+  const changed = (ext, tag) => {
+    try {
+      execFileSync("git", ["diff", "--quiet", tag, "HEAD", "--", ext.dir]);
+      return false;
+    } catch (error) {
+      if (error.status === 1) return true;
+      throw error;
+    }
+  };
+  const plan = planReleases(extensions, tags, changed);
+  const raised = plan.filter((p) => p.version !== p.from);
+  if (process.argv.includes("--write")) {
+    let lock = readFileSync("Cargo.lock", "utf8");
+    for (const { id, version } of raised) {
+      const ext = extensions.find((e) => e.id === id);
+      const path = join(ext.dir, "Cargo.toml");
+      writeFileSync(path, withCrateVersion(readFileSync(path, "utf8"), version));
+      lock = withLockVersion(lock, ext.crate, version);
+    }
+    writeFileSync("Cargo.lock", lock);
+  }
+  const tagsOut = plan.map((p) => `${p.id}-v${p.version}`);
+  const message = `Release: ${plan.map((p) => `${p.id} ${p.version}`).join(", ")}`;
+  for (const p of plan) console.log(`plan: ${p.id} ${p.from === p.version ? p.version : `${p.from} -> ${p.version}`}`);
+  if (plan.length === 0) console.log("plan: nothing to publish");
+  if (process.env.GITHUB_OUTPUT) {
+    const lines = [`tags=${JSON.stringify(tagsOut)}`, `raised=${raised.length > 0}`, `message=${message}`];
+    appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`);
+  }
 };
 
 const command = commands[process.argv[2]];

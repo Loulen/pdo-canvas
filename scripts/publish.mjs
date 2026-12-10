@@ -165,3 +165,67 @@ export function buildIndex(publications) {
 
 /** The index as it is committed: stable, two-space JSON with a final newline. */
 export const serializeIndex = (index) => `${JSON.stringify(index, null, 2)}\n`;
+
+const isNewer = (a, b) => compareVersions(a, b) < 0;
+
+/** The version after `version`: the release of a pre-release, the next patch otherwise. */
+export function nextVersion(version) {
+  const [core, pre] = version.split("+")[0].split(/-(.*)/s);
+  if (pre !== undefined) return core;
+  const [major, minor, patch] = core.split(".").map(Number);
+  return `${major}.${minor}.${patch + 1}`;
+}
+
+/**
+ * What a merge on the default branch publishes: `[{ id, version, from }]`, one
+ * line per extension to publish, `from` its version before a raise (equal to
+ * `version` when the version is published as it is).
+ *
+ * `tags` are the repository's tags; `changed(ext, tag)` says whether the
+ * extension's folder differs from that tag. For each published extension:
+ *   - no tag yet, or a version raised by hand above its newest tag: published at
+ *     the version of its Cargo.toml (a new extension, a minor or major raise);
+ *   - its folder changed since its newest tag, or a version at or below it with
+ *     no tag of its own: raised to the patch after its newest tag;
+ *   - otherwise nothing.
+ */
+export function planReleases(extensions, tags, changed) {
+  const plan = [];
+  for (const ext of extensions.filter((e) => e.publish)) {
+    const published = tags
+      .flatMap((tag) => {
+        try {
+          const found = parseTag(tag);
+          return found.id === ext.id ? [found.version] : [];
+        } catch {
+          return []; // Not a publication tag (v0.1.0, an older layout).
+        }
+      })
+      .sort(compareVersions);
+    const newest = published[0];
+    if (newest === undefined || isNewer(ext.version, newest)) {
+      plan.push({ id: ext.id, version: ext.version, from: ext.version });
+    } else if (!published.includes(ext.version) || changed(ext, `${ext.id}-v${newest}`)) {
+      plan.push({ id: ext.id, version: nextVersion(newest), from: ext.version });
+    }
+  }
+  return plan;
+}
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A Cargo.toml with `version` in its `[package]` table, nothing else changed. */
+export function withCrateVersion(cargoToml, version) {
+  const pkg = /^\[package\]\s*$([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(cargoToml);
+  const line = pkg && /^(version\s*=\s*")[^"]+(")/m.exec(pkg[1]);
+  if (!line) throw new Error("Cargo.toml has no version in its [package] table");
+  const at = pkg.index + pkg[0].length - pkg[1].length + line.index;
+  return `${cargoToml.slice(0, at)}${line[1]}${version}${line[2]}${cargoToml.slice(at + line[0].length)}`;
+}
+
+/** A Cargo.lock where the workspace crate `crate` is at `version`. */
+export function withLockVersion(lock, crate, version) {
+  const entry = new RegExp(`(\\[\\[package\\]\\]\\r?\\nname = "${escapeRegExp(crate)}"\\r?\\nversion = ")[^"]+(")`);
+  if (!entry.test(lock)) throw new Error(`Cargo.lock has no package "${crate}"`);
+  return lock.replace(entry, `$1${version}$2`);
+}

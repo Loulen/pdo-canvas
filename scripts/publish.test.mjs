@@ -7,7 +7,18 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { buildIndex, checkTag, parseTag, readExtensions, serializeIndex, versionEntry } from "./publish.mjs";
+import {
+  buildIndex,
+  checkTag,
+  nextVersion,
+  parseTag,
+  planReleases,
+  readExtensions,
+  serializeIndex,
+  versionEntry,
+  withCrateVersion,
+  withLockVersion,
+} from "./publish.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "fixtures/repo");
@@ -119,4 +130,73 @@ test("a Release whose entry is not the version its tag names breaks the index", 
 test("the index is written the same way every time", () => {
   const index = buildIndex([]);
   assert.equal(serializeIndex(index), '{\n  "format": 1,\n  "extensions": []\n}\n');
+});
+
+// A merge on main: which extensions it publishes, at which version.
+const ext = (id, version, publish = true) => ({ id, version, publish, dir: `extensions/${id}` });
+const unchanged = () => false;
+const changedAll = () => true;
+
+test("the version after a release is its next patch, after a pre-release its release", () => {
+  assert.equal(nextVersion("0.1.0"), "0.1.1");
+  assert.equal(nextVersion("0.9.9"), "0.9.10");
+  assert.equal(nextVersion("1.2.3-rc.1"), "1.2.3");
+});
+
+test("a merge publishes a new extension at the version of its Cargo.toml", () => {
+  assert.deepEqual(planReleases([ext("hello", "0.1.0")], ["v0.1.0"], changedAll), [
+    { id: "hello", version: "0.1.0", from: "0.1.0" },
+  ]);
+});
+
+test("a merge raises the patch of an extension whose folder changed since its tag", () => {
+  const seen = [];
+  const changed = (e, tag) => (seen.push(tag), true);
+  assert.deepEqual(planReleases([ext("hello", "0.3.0")], ["hello-v0.2.0", "hello-v0.3.0"], changed), [
+    { id: "hello", version: "0.3.1", from: "0.3.0" },
+  ]);
+  assert.deepEqual(seen, ["hello-v0.3.0"]);
+});
+
+test("a merge publishes nothing of an extension unchanged since its tag", () => {
+  assert.deepEqual(planReleases([ext("hello", "0.3.0")], ["hello-v0.3.0"], unchanged), []);
+});
+
+test("a version raised by hand is published as it is, changed or not", () => {
+  assert.deepEqual(planReleases([ext("hello", "1.0.0")], ["hello-v0.3.0"], changedAll), [
+    { id: "hello", version: "1.0.0", from: "1.0.0" },
+  ]);
+});
+
+test("a version at or below the newest tag, with no tag of its own, goes past the newest", () => {
+  assert.deepEqual(planReleases([ext("hello", "0.2.5")], ["hello-v0.3.0"], unchanged), [
+    { id: "hello", version: "0.3.1", from: "0.2.5" },
+  ]);
+});
+
+test("a merge never publishes an extension that is never published", () => {
+  assert.deepEqual(planReleases([ext("sample", "0.1.0", false)], [], changedAll), []);
+});
+
+test("the tags of another extension do not count", () => {
+  assert.deepEqual(planReleases([ext("hello", "0.1.0")], ["hello-world-v0.1.0"], unchanged), [
+    { id: "hello", version: "0.1.0", from: "0.1.0" },
+  ]);
+});
+
+test("a raised version goes in the [package] table only", () => {
+  const cargo = readFileSync(join(repo, "extensions/hello/Cargo.toml"), "utf8");
+  const raised = withCrateVersion(cargo, "0.3.1");
+  assert.match(raised, /^version = "0\.3\.1"$/m);
+  assert.match(raised, /some-dep = \{ version = "9\.9\.9" \}/);
+  assert.equal(raised.replace("0.3.1", "0.3.0"), cargo);
+});
+
+test("a raised version goes in Cargo.lock for that crate only", () => {
+  const lock = '[[package]]\nname = "pdo-ext-hello"\nversion = "0.3.0"\n\n[[package]]\nname = "pdo-ext-hello-2"\nversion = "0.3.0"\n';
+  assert.equal(
+    withLockVersion(lock, "pdo-ext-hello", "0.3.1"),
+    lock.replace('"pdo-ext-hello"\nversion = "0.3.0"', '"pdo-ext-hello"\nversion = "0.3.1"'),
+  );
+  assert.throws(() => withLockVersion(lock, "nope", "1.0.0"), /no package "nope"/);
 });

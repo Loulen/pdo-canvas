@@ -55,10 +55,27 @@ kit, by `tag` after.
 
 ## Publish an extension
 
-1. Raise `version` in `extensions/<id>/Cargo.toml` and commit it on `main`.
-2. Push the tag `<id>-v<version>`, for instance `git tag canvas-v0.2.0 && git push origin canvas-v0.2.0`.
+A merge on `main` publishes what it changed, once [`ci`](.github/workflows/ci.yml) is green on it
+([`publish-on-merge`](.github/workflows/publish-on-merge.yml) workflow):
 
-The [`release`](.github/workflows/release.yml) workflow then:
+- an extension whose folder changed since its newest tag gets **the next patch** (`0.1.0` to
+  `0.1.1`): the workflow raises `version` in its `Cargo.toml` and in `Cargo.lock`, and commits it on
+  `main`;
+- a **new extension**, or a version **raised by hand** in the pull request above its newest tag (a
+  minor or a major), is published at the version of its `Cargo.toml`;
+- an extension whose folder did not change, or with `"publish": false`, is not published.
+
+Each publication gets its tag `<id>-v<version>`, pushed with the raised versions in one atomic push,
+then the [`release`](.github/workflows/release.yml) workflow runs for each tag. Only an extension's
+folder counts: a change of the workspace alone (the kit's pin in [`Cargo.toml`](Cargo.toml), the
+tooling) publishes nothing; raise the versions concerned by hand in that pull request.
+
+By hand, push the tag of the version in `Cargo.toml`, for instance
+`git tag canvas-v0.2.0 && git push origin canvas-v0.2.0`, or run `publish-on-merge` from the Actions
+tab: it publishes what `main` holds and no tag covers yet. `node scripts/pack.mjs plan` prints what a
+merge would publish, without writing anything.
+
+For each tag, the `release` workflow:
 
 1. **checks the tag** before building anything: the extension exists, it is published, and the tag's
    version is the one of its `Cargo.toml`. A tag that differs fails here;
